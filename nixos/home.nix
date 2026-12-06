@@ -20,6 +20,7 @@ in
     GDK_SCALE = "2";
     GDK_DPI_SCALE = "0.5";
     QT_AUTO_SCREEN_SCALE_FACTOR = "1";
+    LD_LIBRARY_PATH = "${pkgs.stdenv.cc.cc.lib}:/run/opengl-driver/lib:/run/opengl-driver-32/lib";
   };
 
   xresources.properties = {
@@ -110,12 +111,16 @@ in
   systemd.user.tmpfiles.rules = [
     "L+ %h/.ssh/keys/git - - - - %h/secrets/ssh-git"
     "L+ %h/.ssh/keys/git.pub - - - - %h/secrets/ssh-git.pub"
-    "L+ %h/.ssh/keys/acekodi - - - - %h/secrets/ssh-acekodi"
-    "L+ %h/.ssh/keys/acekodi.pub - - - - %h/secrets/ssh-acekodi.pub"
+    "L+ %h/.ssh/keys/servus - - - - %h/secrets/ssh-servus"
+    "L+ %h/.ssh/keys/servus.pub - - - - %h/secrets/ssh-servus.pub"
     "C %h/.ssh/authorized_keys - - - - %h/.ssh/authorized_keys.gen"
   ];
   home.file.".ssh/authorized_keys.gen".text = lib.concatStrings [
+    (builtins.readFile "${config.home.homeDirectory}/secrets/ssh-servus.pub")
+    "\n"
     (builtins.readFile "${config.home.homeDirectory}/secrets/ssh-aiclassmate.pub")
+    "\n"
+    (builtins.readFile "${config.home.homeDirectory}/secrets/ssh-nuke.pub")
     "\n"
     (builtins.readFile "${config.home.homeDirectory}/secrets/ssh-acekodi.pub")
     "\n"
@@ -132,25 +137,25 @@ in
         hostname = "ssh.sausage.house";
         port = 22;
         user = "pavan";
-        identityFile = "~/.ssh/keys/acekodi";
+        identityFile = "~/.ssh/keys/servus";
       };
       "acekodi ace* ko*" = {
         hostname = "100.77.56.31";
         port = 22;
         user = "pocket";
-        identityFile = "~/.ssh/keys/acekodi";
+        identityFile = "~/.ssh/keys/servus";
       };
       "kelley-ai-classmate ke*" = {
         hostname = "100.69.251.16";
         port = 22;
         user = "pocket";
-        identityFile = "~/.ssh/keys/acekodi";
+        identityFile = "~/.ssh/keys/servus";
       };
       "sausalito-ai-classmate sa*" = {
         hostname = "100.83.187.72";
         port = 22;
         user = "pocket";
-        identityFile = "~/.ssh/keys/acekodi";
+        identityFile = "~/.ssh/keys/servus";
       };
     };
   };
@@ -171,9 +176,8 @@ in
     #rules = ''Be concise.'';
     #skills = [ ./skills/my-skill ];
     settings = {
-      defaultProvider = "google";
-      #defaultModel = "gemini-3.5-flash";
-      defaultModel = "gemma-4-31b-it";
+      defaultProvider = "customopenrouter";
+      defaultModel = "nvidia/nemotron-3-ultra-550b-a55b:free";
       defaultThinkingLevel = "medium";
     };
     context = ''
@@ -181,7 +185,7 @@ in
       You are a graduate student writing code to help do complex tasks.
     '';
     models.providers = {
-      "custom" = {
+      "customgoogle" = {
         baseUrl = "https://generativelanguage.googleapis.com/v1beta";
         api = "google-generative-ai";
         apiKey = "${builtins.readFile "${config.home.homeDirectory}/secrets/gemini-apikey"}";
@@ -206,6 +210,62 @@ in
           }
         ];
       };
+      "customopenrouter" = {
+        baseUrl = "https://openrouter.ai/api/v1";
+        api = "openai-completions";
+        apiKey = "${builtins.readFile "${config.home.homeDirectory}/secrets/openrouter-apikey"}";
+        models = [
+          {
+            id = "nvidia/nemotron-3-ultra-550b-a55b:free";
+            name = "Nemotron 3 Ultra (free)";
+            contextWindow = 1048576;
+            maxOutputTokens = 65536;
+            reasoning =  true;
+            input =  [ "text" "image" ];
+            stream = true;
+          }
+          {
+            id = "nvidia/nemotron-3.5-lightning:free";
+            name = "Nemotron 3.5 Flash (free)";
+            contextWindow = 1048576;
+            maxOutputTokens = 65536;
+            reasoning =  true;
+            input =  [ "text" "image" ];
+            stream = true;
+          }
+        ];
+      };
+    };
+  };
+
+  systemd.user.services.rustdesk-xhost = {
+    Unit = {
+      Description = "RustDesk Xhost Grant";
+      After = [ "graphical-session.service" ];
+      PartOf = [ "graphical-session.service" ];
+    };
+    Install = {
+      WantedBy = [ "graohical-session.target" ];
+    };
+    Service = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.xhost}/bin/xhost +local:root";
+    };
+  };
+
+  systemd.user.services.rustdesk-auto = {
+    Unit = {
+      Description = "RustDesk Client Autostart";
+      After = [ "graphical-session.service" ];
+    };
+    Install = {
+      WantedBy = [ "graohical-session.target" ];
+    };
+    Service = {
+      Type = "simple";
+      Restart = "on-failure";
+      ExecStart = "${pkgs.rustdesk-flutter}/bin/rustdesk --minimized";
     };
   };
 

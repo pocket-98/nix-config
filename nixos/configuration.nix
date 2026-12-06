@@ -10,7 +10,7 @@
   };
 
   networking = {
-    useDHCP = false;
+    useDHCP = true;
     hostName = "servus";
     wireless.enable = true;
     wireless.networks = {
@@ -18,7 +18,14 @@
         "/home/pocket/secrets/wifi-poundshaggers"
       );
     };
-    interfaces.wlp0s20f0u9 = {
+    interfaces.enp0s31f6 = {
+      useDHCP = false;
+      ipv4.addresses = [{
+        address = "10.0.0.33";
+        prefixLength = 24;
+      }];
+    };
+    interfaces.wlp4s0f0 = {
       useDHCP = false;
       ipv4.addresses = [{
         address = "10.0.0.44";
@@ -116,18 +123,15 @@
     vim
     git
     wget
+    net-tools
     at
     zip
     unzip
     gnupg
     pinentry-tty
     home-manager
-    lame
-    fdk-aac-encoder
-    flac
-    vorbis-tools
-    opus-tools
     ffmpeg
+    rustdesk-flutter
   ];
 
   programs.nix-ld.enable = true;
@@ -207,11 +211,29 @@
 
   networking.firewall.allowedTCPPorts = [
     22
+    21118
     8080
   ];
   networking.firewall.allowedUDPPorts = [
     config.services.tailscale.port
   ];
+
+  systemd.services.rustdesk = {
+    description = "RustDesk Daemon";
+    after = [ "network.target" "display-manager.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.rustdesk-flutter}/bin/rustdesk --service";
+      Restart = "always";
+      RestartSec = 3;
+    };
+    environment = {
+      DISPLAY = ":0";
+      XAUTHORITY = "/home/pocket/.Xauthority";
+    };
+  };
+
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
